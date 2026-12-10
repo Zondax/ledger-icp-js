@@ -34,6 +34,11 @@
     "test": "yarn build && jest",
     "upgrade": "bunx npm-check-updates -i"
   },
+  "resolutions": {
+    "**/@typescript-eslint/typescript-estree/minimatch": "^11.0.8",
+    "**/test-exclude/minimatch": "^11.0.8",
+    "glob": "^14.0.6"
+  },
   "dependencies": {
     "@zondax/ledger-js": "^2.1.0"
   },

@@ -31,8 +31,6 @@ import {
   type ResponseTokenRegistrySize,
 } from "./types";
 
-import { signedHash } from "./requestHash";
-
 import GenericApp, {
   type ConstructorParams,
   errorCodeToString,
@@ -414,23 +412,15 @@ export default class InternetComputerApp<
    * The device refuses calls that do not belong together, and `create_neuron` through any
    * other method.
    *
-   * Its reply only has room for the four signatures, so the hashes are computed here, before
-   * anything is sent. A request that cannot be hashed rejects with a `ResponseError`.
+   * Its reply only has room for the four signatures, so unlike `signUpdateCall` this does not
+   * return the hashes that were signed.
    */
   async signStakeNeuron(
     path: string,
     approve: PolledCall,
     createNeuron: PolledCall,
   ): Promise<ResponseSignStakeNeuron> {
-    // The device signs each call and then its read_state
-    const hashes = [
-      approve.request,
-      approve.checkStatus,
-      createNeuron.request,
-      createNeuron.checkStatus,
-    ].map(signedHash);
-
-    // but reads each read_state before its call
+    // The device reads each read_state before its call
     const message = Buffer.concat(
       [
         approve.checkStatus,
@@ -476,18 +466,17 @@ export default class InternetComputerApp<
         }
       }
 
-      if (response.length !== hashes.length * SIGRSLEN) {
+      if (response.length !== 4 * SIGRSLEN) {
         return {
           returnCode: LedgerError.ExecutionError,
-          errorMessage: `Expected ${hashes.length} signatures, received ${response.length} bytes`,
+          errorMessage: `Expected 4 signatures, received ${response.length} bytes`,
         };
       }
+      // Each call's signature comes before the one of its read_state
       const signature = (i: number) =>
         response.subarray(i * SIGRSLEN, (i + 1) * SIGRSLEN);
       const signedCall = (i: number): SignedCall => ({
-        RequestHash: hashes[i],
         RequestSignatureRS: signature(i),
-        StatusReadHash: hashes[i + 1],
         StatusReadSignatureRS: signature(i + 1),
       });
 

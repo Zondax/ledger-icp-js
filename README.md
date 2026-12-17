@@ -58,10 +58,11 @@ const { returnCode, errorMessage, approve, createNeuron } =
   );
 ```
 
-`approve` and `createNeuron` each hold the fields that `signUpdateCall` returns:
-`RequestHash`, `RequestSignatureRS`, `StatusReadHash` and `StatusReadSignatureRS`. The device
-refuses calls that do not belong together, such as an approve for a different amount. It
-needs a version of the Internet Computer app that supports this command.
+`approve` and `createNeuron` each hold the two signatures that `signUpdateCall` returns,
+`RequestSignatureRS` and `StatusReadSignatureRS`. The hashes are not returned, as the device's
+reply has no room for them. The device refuses calls that do not belong together, such as an
+approve for a different amount. It needs a version of the Internet Computer app that supports
+this command.
 
 ## Breaking changes in 4.0.0
 

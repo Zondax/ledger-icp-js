@@ -24,6 +24,7 @@ export interface ICPIns extends INSGeneric {
   SAVE_CERITIFACE_AND_VERIFY: 0x06;
   GET_REGISTRY_LEN: 0x07;
   GET_TOKEN_I: 0x08;
+  SIGN_STAKE_NEURON: 0x09;
 }
 
 export interface ResponseAddress extends ResponseBase {
@@ -44,6 +45,25 @@ export interface ResponseSignUpdateCall extends ResponseBase {
   RequestSignatureRS?: Buffer;
   StatusReadHash?: Buffer;
   StatusReadSignatureRS?: Buffer;
+}
+
+/** A call, and the read_state request that polls its status. Both are CBOR envelopes. */
+export interface PolledCall {
+  request: Buffer;
+  checkStatus: Buffer;
+}
+
+/** The fields of {@link ResponseSignUpdateCall}, for one of the calls that were signed. */
+export interface SignedCall {
+  RequestHash: Buffer;
+  RequestSignatureRS: Buffer;
+  StatusReadHash: Buffer;
+  StatusReadSignatureRS: Buffer;
+}
+
+export interface ResponseSignStakeNeuron extends ResponseBase {
+  approve?: SignedCall;
+  createNeuron?: SignedCall;
 }
 
 export interface ResponseTokenRegistrySize extends ResponseBase {

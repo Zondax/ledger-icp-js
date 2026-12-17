@@ -43,6 +43,26 @@ const app = new InternetComputerApp(new DMKTransport(dmk, sessionId));
 > so this hazard is new with the DMK. Ledger Live disables the refresher in its own DMK
 > transport for the same reason.
 
+## Staking a neuron
+
+`signStakeNeuron` signs the two calls that stake a neuron, `icrc2_approve` on the ICP ledger
+and `create_neuron` on NNS governance, with a single review on the device. Pass each call
+with the `read_state` request that polls it, all as CBOR envelopes:
+
+```ts
+const { returnCode, errorMessage, approve, createNeuron } =
+  await app.signStakeNeuron(
+    "m/44'/223'/0'/0/0",
+    { request: approveCbor, checkStatus: approveReadStateCbor },
+    { request: createNeuronCbor, checkStatus: createNeuronReadStateCbor },
+  );
+```
+
+`approve` and `createNeuron` each hold the fields that `signUpdateCall` returns:
+`RequestHash`, `RequestSignatureRS`, `StatusReadHash` and `StatusReadSignatureRS`. The device
+refuses calls that do not belong together, such as an approve for a different amount. It
+needs a version of the Internet Computer app that supports this command.
+
 ## Breaking changes in 4.0.0
 
 `@zondax/ledger-js` moves from `0.2.x` to `2.0.0`. The responses this SDK returns are

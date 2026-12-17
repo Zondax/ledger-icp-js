@@ -40,6 +40,7 @@
     "glob": "^14.0.6"
   },
   "dependencies": {
+    "@noble/hashes": "^1.8.0",
     "@zondax/ledger-js": "^2.1.0"
   },
   "devDependencies": {

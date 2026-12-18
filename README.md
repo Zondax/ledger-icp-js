@@ -37,11 +37,32 @@ const app = new InternetComputerApp(new DMKTransport(dmk, sessionId));
 
 > **Disable the session refresher.** By default a DMK session polls the device with
 > `GetAppAndVersion` about once a second, over the same queue your APDUs leave on.
-> `sign`, `signUpdateCall` and `signBls` each send their payload as a _sequence_ of chunks,
+> `sign`, `signUpdateCall`, `signStakeNeuron` and `signBls` each send their payload as a _sequence_ of chunks,
 > awaiting one before sending the next, so a poll can land in a gap between two chunks --
 > which the device sees as a foreign APDU mid-flow. hw-transport had no background traffic,
 > so this hazard is new with the DMK. Ledger Live disables the refresher in its own DMK
 > transport for the same reason.
+
+## Staking a neuron
+
+`signStakeNeuron` signs the two calls that stake a neuron, `icrc2_approve` on the ICP ledger
+and `create_neuron` on NNS governance, with a single review on the device. Pass each call
+with the `read_state` request that polls it, all as CBOR envelopes:
+
+```ts
+const { returnCode, errorMessage, approve, createNeuron } =
+  await app.signStakeNeuron(
+    "m/44'/223'/0'/0/0",
+    { request: approveCbor, checkStatus: approveReadStateCbor },
+    { request: createNeuronCbor, checkStatus: createNeuronReadStateCbor },
+  );
+```
+
+`approve` and `createNeuron` each hold the two signatures that `signUpdateCall` returns,
+`RequestSignatureRS` and `StatusReadSignatureRS`. The hashes are not returned, as the device's
+reply has no room for them. The device refuses calls that do not belong together, such as an
+approve for a different amount. It needs a version of the Internet Computer app that supports
+this command: an older one answers with `returnCode` `0x6D00`, "Instruction not supported".
 
 ## Breaking changes in 4.0.0
 

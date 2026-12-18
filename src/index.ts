@@ -17,6 +17,8 @@
 import { PREHASH_LEN, SIGRSLEN } from "./consts";
 import {
   type ICPIns,
+  type PolledCall,
+  type SignedCall,
   type TokenInfo,
   type ResponseAddress,
   type ResponseVersion,
@@ -24,6 +26,7 @@ import {
   type ResponseDeviceInfo,
   type ResponseSign,
   type ResponseSignUpdateCall,
+  type ResponseSignStakeNeuron,
   type ResponseTokenRegistry,
   type ResponseTokenRegistrySize,
 } from "./types";
@@ -75,6 +78,7 @@ export default class InternetComputerApp<
         SAVE_CERITIFACE_AND_VERIFY: 0x06,
         GET_REGISTRY_LEN: 0x07,
         GET_TOKEN_I: 0x08,
+        SIGN_STAKE_NEURON: 0x09,
       },
       p1Values: {
         ONLY_RETRIEVE: 0x00,
@@ -399,6 +403,95 @@ export default class InternetComputerApp<
       }
       return result;
     }, toResponse);
+  }
+
+  /**
+   * Stakes a neuron: signs an `icrc2_approve` on the ICP ledger and the `create_neuron` on
+   * NNS governance that spends it, which the user reviews and approves as one operation.
+   *
+   * The device refuses calls that do not belong together, and `create_neuron` through any
+   * other method.
+   *
+   * Its reply only has room for the four signatures, so unlike `signUpdateCall` this does not
+   * return the hashes that were signed.
+   */
+  async signStakeNeuron(
+    path: string,
+    approve: PolledCall,
+    createNeuron: PolledCall,
+  ): Promise<ResponseSignStakeNeuron> {
+    // The device reads each read_state before its call
+    const message = Buffer.concat(
+      [
+        approve.checkStatus,
+        approve.request,
+        createNeuron.checkStatus,
+        createNeuron.request,
+      ].flatMap((envelope) => {
+        const length = Buffer.alloc(4);
+        length.writeUInt32LE(envelope.byteLength);
+        return [length, envelope];
+      }),
+    );
+    const chunks = this.prepareChunks(path, message);
+
+    try {
+      let response = Buffer.alloc(0);
+      for (let i = 0; i < chunks.length; i += 1) {
+        let payloadType = PAYLOAD_TYPE.ADD;
+        if (i === 0) {
+          payloadType = PAYLOAD_TYPE.INIT;
+        } else if (i === chunks.length - 1) {
+          payloadType = PAYLOAD_TYPE.LAST;
+        }
+
+        // eslint-disable-next-line no-await-in-loop
+        const reply = await this.transport.send(
+          this.CLA,
+          this.INS.SIGN_STAKE_NEURON,
+          payloadType,
+          0,
+          chunks[i],
+          [
+            LedgerError.NoErrors,
+            LedgerError.DataIsInvalid,
+            LedgerError.BadKeyHandle,
+            LedgerError.SignVerifyError,
+          ],
+        );
+        response = Buffer.from(reply.subarray(0, -2));
+        const returnCode = reply.readUInt16BE(reply.length - 2);
+        if (returnCode !== LedgerError.NoErrors) {
+          return {
+            returnCode,
+            errorMessage: `${errorCodeToString(returnCode)} : ${response.toString("ascii")}`,
+          };
+        }
+      }
+
+      if (response.length !== 4 * SIGRSLEN) {
+        return {
+          returnCode: LedgerError.ExecutionError,
+          errorMessage: `Expected 4 signatures, received ${response.length} bytes`,
+        };
+      }
+      // Each call's signature comes before the one of its read_state
+      const signature = (i: number) =>
+        response.subarray(i * SIGRSLEN, (i + 1) * SIGRSLEN);
+      const signedCall = (i: number): SignedCall => ({
+        RequestSignatureRS: signature(i),
+        StatusReadSignatureRS: signature(i + 1),
+      });
+
+      return {
+        approve: signedCall(0),
+        createNeuron: signedCall(2),
+        returnCode: LedgerError.NoErrors,
+        errorMessage: errorCodeToString(LedgerError.NoErrors),
+      };
+    } catch (e) {
+      return toResponse(e);
+    }
   }
 
   async sendChunk(

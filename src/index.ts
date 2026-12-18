@@ -439,8 +439,11 @@ export default class InternetComputerApp<
       let response = Buffer.alloc(0);
       for (let i = 0; i < chunks.length; i += 1) {
         let payloadType = PAYLOAD_TYPE.ADD;
-        if (i === 0) payloadType = PAYLOAD_TYPE.INIT;
-        else if (i === chunks.length - 1) payloadType = PAYLOAD_TYPE.LAST;
+        if (i === 0) {
+          payloadType = PAYLOAD_TYPE.INIT;
+        } else if (i === chunks.length - 1) {
+          payloadType = PAYLOAD_TYPE.LAST;
+        }
 
         // eslint-disable-next-line no-await-in-loop
         const reply = await this.transport.send(

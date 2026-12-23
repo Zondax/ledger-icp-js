@@ -53,9 +53,14 @@ export interface PolledCall {
   checkStatus: Buffer;
 }
 
-/** The signatures of a {@link PolledCall}, named as in {@link ResponseSignUpdateCall}. */
+/**
+ * What the device signed for a {@link PolledCall}: the hash and the signature of the call
+ * and of its read_state, named as in {@link ResponseSignUpdateCall}.
+ */
 export interface SignedCall {
+  RequestHash: Buffer;
   RequestSignatureRS: Buffer;
+  StatusReadHash: Buffer;
   StatusReadSignatureRS: Buffer;
 }
 

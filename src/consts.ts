@@ -10,3 +10,4 @@ export const ADDRLEN = 32;
 export const PRINCIPAL_LEN = 29;
 export const PREHASH_LEN = 43;
 export const SIGRSLEN = 64;
+export const HASHLEN = 32;

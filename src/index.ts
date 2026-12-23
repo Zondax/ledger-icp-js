@@ -14,7 +14,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  ******************************************************************************* */
-import { PREHASH_LEN, SIGRSLEN } from "./consts";
+import { HASHLEN, PREHASH_LEN, SIGRSLEN } from "./consts";
 import {
   type ICPIns,
   type PolledCall,
@@ -412,8 +412,9 @@ export default class InternetComputerApp<
    * The device refuses calls that do not belong together, and `create_neuron` through any
    * other method.
    *
-   * Its reply only has room for the four signatures, so unlike `signUpdateCall` this does not
-   * return the hashes that were signed.
+   * For each call it returns what `signUpdateCall` does: the hash and the signature of the
+   * call and of its read_state. The device sends all of it in one reply of 384 bytes, more
+   * than the 256 of a short APDU, so the transport must not cap the length of a reply.
    */
   async signStakeNeuron(
     path: string,
@@ -469,17 +470,22 @@ export default class InternetComputerApp<
         }
       }
 
-      if (response.length !== 4 * SIGRSLEN) {
+      // For each call: its hash and signature, then those of its read_state
+      const signedLength = HASHLEN + SIGRSLEN;
+      if (response.length !== 4 * signedLength) {
         return {
           returnCode: LedgerError.ExecutionError,
-          errorMessage: `Expected 4 signatures, received ${response.length} bytes`,
+          errorMessage: `Expected 4 hashes and signatures (${4 * signedLength} bytes), received ${response.length} bytes`,
         };
       }
-      // Each call's signature comes before the one of its read_state
+      const hash = (i: number) =>
+        response.subarray(i * signedLength, i * signedLength + HASHLEN);
       const signature = (i: number) =>
-        response.subarray(i * SIGRSLEN, (i + 1) * SIGRSLEN);
+        response.subarray(i * signedLength + HASHLEN, (i + 1) * signedLength);
       const signedCall = (i: number): SignedCall => ({
+        RequestHash: hash(i),
         RequestSignatureRS: signature(i),
+        StatusReadHash: hash(i + 1),
         StatusReadSignatureRS: signature(i + 1),
       });
 

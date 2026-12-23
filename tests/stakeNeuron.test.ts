@@ -74,26 +74,33 @@ function appReplying(last: Reply, early?: Reply & { at: number }) {
   return { app: new InternetComputerApp({ send }), sent };
 }
 
+const hashes = [5, 6, 7, 8].map((i) => Buffer.alloc(32, i));
 const signatures = [1, 2, 3, 4].map((i) => Buffer.alloc(64, i));
+// What the device replies: hash and signature for each of the four requests
+const signed = Buffer.concat(
+  hashes.flatMap((hash, i) => [hash, signatures[i]]),
+);
 const [approve, createNeuron] = callsOf(VECTORS[0].blob);
 
 describe("signStakeNeuron", () => {
   it.each(VECTORS)("$name", async ({ blob }) => {
-    const { app, sent } = appReplying({
-      data: Buffer.concat(signatures),
-      sw: 0x9000,
-    });
+    const { app, sent } = appReplying({ data: signed, sw: 0x9000 });
     const response = await app.signStakeNeuron(PATH, ...callsOf(blob));
 
+    expect(signed).toHaveLength(384);
     expect(response).toEqual({
       returnCode: LedgerError.NoErrors,
       errorMessage: "No errors",
       approve: {
+        RequestHash: hashes[0],
         RequestSignatureRS: signatures[0],
+        StatusReadHash: hashes[1],
         StatusReadSignatureRS: signatures[1],
       },
       createNeuron: {
+        RequestHash: hashes[2],
         RequestSignatureRS: signatures[2],
+        StatusReadHash: hashes[3],
         StatusReadSignatureRS: signatures[3],
       },
     });
@@ -137,7 +144,7 @@ describe("signStakeNeuron", () => {
 
   it("stops at the first chunk when the app is too old", async () => {
     const { app, sent } = appReplying(
-      { data: Buffer.concat(signatures), sw: 0x9000 },
+      { data: signed, sw: 0x9000 },
       { at: 0, sw: 0x6d00 },
     );
     const response = await app.signStakeNeuron(PATH, approve, createNeuron);
@@ -150,7 +157,7 @@ describe("signStakeNeuron", () => {
 
   it("sends nothing more after a chunk the device refuses", async () => {
     const { app, sent } = appReplying(
-      { data: Buffer.concat(signatures), sw: 0x9000 },
+      { data: signed, sw: 0x9000 },
       { at: 2, sw: 0x6984 },
     );
     const response = await app.signStakeNeuron(PATH, approve, createNeuron);
@@ -160,11 +167,16 @@ describe("signStakeNeuron", () => {
   });
 
   it("does not accept a reply of another length", async () => {
-    const { app } = appReplying({ data: signatures[0], sw: 0x9000 });
+    // The four signatures alone, as an app from before the hashes were added replied
+    const { app } = appReplying({
+      data: Buffer.concat(signatures),
+      sw: 0x9000,
+    });
     const response = await app.signStakeNeuron(PATH, approve, createNeuron);
     expect(response).toEqual({
       returnCode: LedgerError.ExecutionError,
-      errorMessage: "Expected 4 signatures, received 64 bytes",
+      errorMessage:
+        "Expected 4 hashes and signatures (384 bytes), received 256 bytes",
     });
   });
 });

@@ -58,9 +58,10 @@ const { returnCode, errorMessage, approve, createNeuron } =
   );
 ```
 
-`approve` and `createNeuron` each hold the two signatures that `signUpdateCall` returns,
-`RequestSignatureRS` and `StatusReadSignatureRS`. The hashes are not returned, as the device's
-reply has no room for them. The device refuses calls that do not belong together, such as an
+`approve` and `createNeuron` each hold what `signUpdateCall` returns for one call:
+`RequestHash`, `RequestSignatureRS`, `StatusReadHash` and `StatusReadSignatureRS`. The device
+sends all of it in one reply of 384 bytes, more than the 256 of a short APDU, so the transport
+must not cap the length of a reply. The device refuses calls that do not belong together, such as an
 approve for a different amount. It needs a version of the Internet Computer app that supports
 this command: an older one answers with `returnCode` `0x6D00`, "Instruction not supported".
 
